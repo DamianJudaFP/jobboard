@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "build": "nest build --builder swc",
-    "dev": "nest start --watch",
+    "vercel-build": "prisma generate --schema=../../packages/database/prisma/schema.prisma && nest build --builder swc",
+    "dev": "nest start --watch --builder swc",
     "start": "node dist/main",
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,test}/**/*.ts\" --fix"

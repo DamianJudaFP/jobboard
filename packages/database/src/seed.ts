@@ -1,10 +1,11 @@
-import { PrismaClient, UserRole, JobStatus, JobType, ExperienceLevel, WorkMode } from "../generated/client";
+import { PrismaClient, UserRole, JobStatus, JobType, ExperienceLevel, WorkMode } from "../generated/client/index.js";
+import * as bcrypt from "bcryptjs";
 import * as crypto from "crypto";
 
 const prisma = new PrismaClient();
 
 function hashPassword(password: string): string {
-  return crypto.createHash("sha256").update(password).digest("hex");
+  return bcrypt.hashSync(password, 10);
 }
 
 function slugify(text: string): string {

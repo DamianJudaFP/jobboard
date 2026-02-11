@@ -1,15 +1,11 @@
 {
   "version": 2,
-  "builds": [
-    {
-      "src": "dist/main.js",
-      "use": "@vercel/node"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "dist/main.js"
-    }
+  "buildCommand": "pnpm run vercel-build",
+  "installCommand": "pnpm install",
+  "framework": null,
+  "outputDirectory": null,
+  "ignoreCommand": "npx turbo-ignore @jobboard/api",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api" }
   ]
 }

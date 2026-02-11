@@ -1,9 +1,9 @@
-export { PrismaClient } from "../generated/client";
+export { PrismaClient } from "../generated/client/index.js";
 export type {
   User,
   Job,
   Application,
-} from "../generated/client";
+} from "../generated/client/index.js";
 export {
   UserRole,
   JobStatus,
@@ -11,4 +11,4 @@ export {
   ExperienceLevel,
   WorkMode,
   ApplicationStatus,
-} from "../generated/client";
+} from "../generated/client/index.js";
