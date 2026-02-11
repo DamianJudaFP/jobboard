@@ -1,5 +1,5 @@
-import { createApp } from "../src/main";
-import server from "../src/main";
+import { createApp } from "../dist/main";
+import server from "../dist/main";
 
 let isReady = false;
 

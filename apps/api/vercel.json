@@ -5,6 +5,11 @@
   "framework": null,
   "outputDirectory": "public",
   "ignoreCommand": "npx turbo-ignore @jobboard/api",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "dist/**,../../packages/database/generated/**"
+    }
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/api" }
   ]
