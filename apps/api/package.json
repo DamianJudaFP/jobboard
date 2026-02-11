@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "nest build --builder swc",
-    "vercel-build": "prisma generate --schema=../../packages/database/prisma/schema.prisma && nest build --builder swc && mkdir -p public",
+    "vercel-build": "prisma generate --schema=../../packages/database/prisma/schema.prisma && cd ../../packages/database && tsc && cd ../../apps/api && nest build --builder swc && mkdir -p public",
     "dev": "nest start --watch --builder swc",
     "start": "node dist/main",
     "start:prod": "node dist/main",
