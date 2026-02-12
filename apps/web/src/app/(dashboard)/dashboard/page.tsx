@@ -33,9 +33,14 @@ function EmployerDashboard() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">Employer Dashboard</h1>
-        <Link href="/dashboard/jobs/new">
-          <Button>Post a Job</Button>
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard/companies">
+            <Button variant="outline">Companies</Button>
+          </Link>
+          <Link href="/dashboard/jobs/new">
+            <Button>Post a Job</Button>
+          </Link>
+        </div>
       </div>
 
       {loading ? (

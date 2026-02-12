@@ -16,12 +16,22 @@ export function JobCard({ job }: { job: IJob }) {
       <Card className="transition-shadow hover:shadow-md">
         <CardContent className="space-y-3">
           <div className="flex items-start justify-between">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900">{job.title}</h3>
-              <p className="text-sm text-gray-500">
-                {job.employer?.company || "Company"}{" "}
-                {job.location && `\u00B7 ${job.location}`}
-              </p>
+            <div className="flex items-center gap-3">
+              {job.company?.logoUrl && (
+                <img
+                  src={job.company.logoUrl}
+                  alt={job.company.name}
+                  className="h-10 w-10 rounded object-cover"
+                />
+              )}
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">{job.title}</h3>
+                <p className="text-sm text-gray-500">
+                  {job.company?.name || job.employer?.company || "Company"}
+                  {(job.company?.location || job.location) &&
+                    ` \u00B7 ${job.company?.location || job.location}`}
+                </p>
+              </div>
             </div>
             <Badge variant={workModeBadge[job.workMode]}>
               {formatEnumLabel(job.workMode)}
