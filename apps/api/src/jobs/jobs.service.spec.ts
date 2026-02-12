@@ -291,3 +291,355 @@ describe("JobsService — company association", () => {
     });
   });
 });
+
+// =============================================================================
+// Core JobsService tests
+// =============================================================================
+
+describe("JobsService — core functionality", () => {
+  let service: JobsService;
+
+  beforeEach(async () => {
+    mockPrisma = createMockPrismaService();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        JobsService,
+        CompaniesService,
+        { provide: PrismaService, useValue: mockPrisma },
+      ],
+    }).compile();
+
+    service = module.get<JobsService>(JobsService);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  const employerId = "employer-1";
+
+  // ---------------------------------------------------------------------------
+  // findPublished — filters and pagination
+  // ---------------------------------------------------------------------------
+  describe("findPublished", () => {
+    it("should return paginated published jobs with default pagination", async () => {
+      const jobs = [
+        { id: "j1", title: "Dev", status: "PUBLISHED", _count: { applications: 0 } },
+      ];
+      mockPrisma.job.findMany.mockResolvedValue(jobs);
+      mockPrisma.job.count.mockResolvedValue(1);
+
+      const result = await service.findPublished({});
+
+      expect(result.data).toEqual(jobs);
+      expect(result.total).toBe(1);
+      expect(result.page).toBe(1);
+      expect(result.limit).toBe(10);
+      expect(result.totalPages).toBe(1);
+      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { status: "PUBLISHED" },
+          skip: 0,
+          take: 10,
+          orderBy: { createdAt: "desc" },
+        }),
+      );
+    });
+
+    it("should apply search filter across title, description, and skills", async () => {
+      mockPrisma.job.findMany.mockResolvedValue([]);
+      mockPrisma.job.count.mockResolvedValue(0);
+
+      await service.findPublished({ search: "react" });
+
+      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: "PUBLISHED",
+            OR: [
+              { title: { contains: "react", mode: "insensitive" } },
+              { description: { contains: "react", mode: "insensitive" } },
+              { skills: { hasSome: ["react"] } },
+            ],
+          },
+        }),
+      );
+    });
+
+    it("should apply type filter", async () => {
+      mockPrisma.job.findMany.mockResolvedValue([]);
+      mockPrisma.job.count.mockResolvedValue(0);
+
+      await service.findPublished({ type: "FULL_TIME" });
+
+      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { status: "PUBLISHED", type: "FULL_TIME" },
+        }),
+      );
+    });
+
+    it("should apply experienceLevel filter", async () => {
+      mockPrisma.job.findMany.mockResolvedValue([]);
+      mockPrisma.job.count.mockResolvedValue(0);
+
+      await service.findPublished({ experienceLevel: "SENIOR" });
+
+      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { status: "PUBLISHED", experienceLevel: "SENIOR" },
+        }),
+      );
+    });
+
+    it("should apply workMode filter", async () => {
+      mockPrisma.job.findMany.mockResolvedValue([]);
+      mockPrisma.job.count.mockResolvedValue(0);
+
+      await service.findPublished({ workMode: "REMOTE" });
+
+      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { status: "PUBLISHED", workMode: "REMOTE" },
+        }),
+      );
+    });
+
+    it("should combine multiple filters", async () => {
+      mockPrisma.job.findMany.mockResolvedValue([]);
+      mockPrisma.job.count.mockResolvedValue(0);
+
+      await service.findPublished({
+        search: "dev",
+        type: "FULL_TIME",
+        workMode: "REMOTE",
+      });
+
+      const call = mockPrisma.job.findMany.mock.calls[0][0];
+      expect(call.where.status).toBe("PUBLISHED");
+      expect(call.where.type).toBe("FULL_TIME");
+      expect(call.where.workMode).toBe("REMOTE");
+      expect(call.where.OR).toBeDefined();
+    });
+
+    it("should respect custom pagination", async () => {
+      mockPrisma.job.findMany.mockResolvedValue([]);
+      mockPrisma.job.count.mockResolvedValue(25);
+
+      const result = await service.findPublished({ page: 3, limit: 5 });
+
+      expect(result.page).toBe(3);
+      expect(result.limit).toBe(5);
+      expect(result.totalPages).toBe(5);
+      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 10,
+          take: 5,
+        }),
+      );
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // findBySlug
+  // ---------------------------------------------------------------------------
+  describe("findBySlug", () => {
+    it("should return the job when found", async () => {
+      const job = {
+        id: "j1",
+        slug: "dev-role-abc123",
+        title: "Dev Role",
+        employer: { id: "e1", firstName: "John", lastName: "Doe", company: null, location: null },
+        company: null,
+        _count: { applications: 3 },
+      };
+      mockPrisma.job.findUnique.mockResolvedValue(job);
+
+      const result = await service.findBySlug("dev-role-abc123");
+
+      expect(result.id).toBe("j1");
+      expect(result._count.applications).toBe(3);
+      expect(mockPrisma.job.findUnique).toHaveBeenCalledWith({
+        where: { slug: "dev-role-abc123" },
+        include: expect.objectContaining({
+          employer: expect.any(Object),
+          _count: { select: { applications: true } },
+        }),
+      });
+    });
+
+    it("should throw NotFoundException when slug does not exist", async () => {
+      mockPrisma.job.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.findBySlug("nonexistent-slug"),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // findMyListings
+  // ---------------------------------------------------------------------------
+  describe("findMyListings", () => {
+    it("should return all jobs for the employer ordered by createdAt desc", async () => {
+      const jobs = [
+        { id: "j1", employerId, _count: { applications: 5 } },
+        { id: "j2", employerId, _count: { applications: 0 } },
+      ];
+      mockPrisma.job.findMany.mockResolvedValue(jobs);
+
+      const result = await service.findMyListings(employerId);
+
+      expect(result).toHaveLength(2);
+      expect(mockPrisma.job.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { employerId },
+          orderBy: { createdAt: "desc" },
+        }),
+      );
+    });
+
+    it("should return empty array when employer has no jobs", async () => {
+      mockPrisma.job.findMany.mockResolvedValue([]);
+
+      const result = await service.findMyListings(employerId);
+
+      expect(result).toEqual([]);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // create — slug generation
+  // ---------------------------------------------------------------------------
+  describe("create — slug generation", () => {
+    it("should generate a slug from the title with a hex suffix", async () => {
+      mockPrisma.company.findFirst.mockResolvedValue(null);
+      mockPrisma.job.create.mockImplementation(({ data }) =>
+        Promise.resolve({ id: "j1", ...data }),
+      );
+
+      const result = await service.create(employerId, {
+        title: "Senior React Developer",
+        description: "A great role",
+      });
+
+      expect(result.slug).toMatch(/^senior-react-developer-[a-f0-9]{8}$/);
+    });
+
+    it("should strip special characters from the slug", async () => {
+      mockPrisma.company.findFirst.mockResolvedValue(null);
+      mockPrisma.job.create.mockImplementation(({ data }) =>
+        Promise.resolve({ id: "j1", ...data }),
+      );
+
+      const result = await service.create(employerId, {
+        title: "C++ & Rust Engineer!",
+        description: "Multi-language role",
+      });
+
+      expect(result.slug).toMatch(/^c-rust-engineer-[a-f0-9]{8}$/);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // update
+  // ---------------------------------------------------------------------------
+  describe("update", () => {
+    it("should update a job owned by the employer", async () => {
+      mockPrisma.job.findUnique.mockResolvedValue({
+        id: "j1",
+        employerId,
+        title: "Old Title",
+      });
+      mockPrisma.job.update.mockResolvedValue({
+        id: "j1",
+        employerId,
+        title: "New Title",
+      });
+
+      const result = await service.update("j1", employerId, {
+        title: "New Title",
+      });
+
+      expect(result.title).toBe("New Title");
+      expect(mockPrisma.job.update).toHaveBeenCalledWith({
+        where: { id: "j1" },
+        data: expect.objectContaining({ title: "New Title" }),
+      });
+    });
+
+    it("should throw NotFoundException when the job does not exist", async () => {
+      mockPrisma.job.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.update("nonexistent", employerId, { title: "New" }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("should throw ForbiddenException when the job belongs to another employer", async () => {
+      mockPrisma.job.findUnique.mockResolvedValue({
+        id: "j1",
+        employerId: "other-employer",
+      });
+
+      await expect(
+        service.update("j1", employerId, { title: "Hijack" }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("should convert applicationDeadline string to Date", async () => {
+      mockPrisma.job.findUnique.mockResolvedValue({
+        id: "j1",
+        employerId,
+      });
+      mockPrisma.job.update.mockResolvedValue({ id: "j1" });
+
+      await service.update("j1", employerId, {
+        applicationDeadline: "2025-12-31",
+      });
+
+      const updateCall = mockPrisma.job.update.mock.calls[0][0];
+      expect(updateCall.data.applicationDeadline).toEqual(new Date("2025-12-31"));
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // remove
+  // ---------------------------------------------------------------------------
+  describe("remove", () => {
+    it("should delete a job owned by the employer", async () => {
+      mockPrisma.job.findUnique.mockResolvedValue({
+        id: "j1",
+        employerId,
+      });
+      mockPrisma.job.delete.mockResolvedValue({});
+
+      const result = await service.remove("j1", employerId);
+
+      expect(result).toEqual({ message: "Job deleted" });
+      expect(mockPrisma.job.delete).toHaveBeenCalledWith({
+        where: { id: "j1" },
+      });
+    });
+
+    it("should throw NotFoundException when the job does not exist", async () => {
+      mockPrisma.job.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.remove("nonexistent", employerId),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("should throw ForbiddenException when the job belongs to another employer", async () => {
+      mockPrisma.job.findUnique.mockResolvedValue({
+        id: "j1",
+        employerId: "other-employer",
+      });
+
+      await expect(
+        service.remove("j1", employerId),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+});
