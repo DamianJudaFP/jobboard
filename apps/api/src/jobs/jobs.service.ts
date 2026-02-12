@@ -5,13 +5,17 @@ import {
 } from "@nestjs/common";
 import * as crypto from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
+import { CompaniesService } from "../companies/companies.service";
 import { CreateJobDto } from "./dto/create-job.dto";
 import { UpdateJobDto } from "./dto/update-job.dto";
 import { JobFiltersDto } from "./dto/job-filters.dto";
 
 @Injectable()
 export class JobsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private companiesService: CompaniesService,
+  ) {}
 
   async findPublished(filters: JobFiltersDto) {
     const { search, type, experienceLevel, workMode, page = 1, limit = 10 } = filters;
@@ -35,6 +39,9 @@ export class JobsService {
         include: {
           employer: {
             select: { id: true, firstName: true, lastName: true, company: true },
+          },
+          company: {
+            select: { name: true, logoUrl: true, location: true },
           },
           _count: { select: { applications: true } },
         },
@@ -61,6 +68,9 @@ export class JobsService {
         employer: {
           select: { id: true, firstName: true, lastName: true, company: true, location: true },
         },
+        company: {
+          select: { name: true, description: true, logoUrl: true, website: true, location: true },
+        },
         _count: { select: { applications: true } },
       },
     });
@@ -74,6 +84,9 @@ export class JobsService {
     return this.prisma.job.findMany({
       where: { employerId },
       include: {
+        company: {
+          select: { name: true, logoUrl: true, location: true },
+        },
         _count: { select: { applications: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -82,15 +95,29 @@ export class JobsService {
 
   async create(employerId: string, dto: CreateJobDto) {
     const slug = this.generateSlug(dto.title);
+    const { companyId: requestedCompanyId, ...jobData } = dto;
+
+    let companyId: string | null = null;
+
+    if (requestedCompanyId) {
+      // Verify the employer owns this company (throws 404/403 if not)
+      await this.companiesService.findById(requestedCompanyId, employerId);
+      companyId = requestedCompanyId;
+    } else {
+      // Fall back to the employer's default company
+      const defaultCompany = await this.companiesService.findDefaultByOwner(employerId);
+      companyId = defaultCompany?.id ?? null;
+    }
 
     return this.prisma.job.create({
       data: {
-        ...dto,
+        ...jobData,
         slug,
-        applicationDeadline: dto.applicationDeadline
-          ? new Date(dto.applicationDeadline)
+        applicationDeadline: jobData.applicationDeadline
+          ? new Date(jobData.applicationDeadline)
           : undefined,
         employerId,
+        companyId,
       } as Parameters<typeof this.prisma.job.create>[0]["data"],
     });
   }

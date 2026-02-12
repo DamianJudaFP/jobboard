@@ -66,11 +66,23 @@ export default function JobDetailPage({
         {/* Main content */}
         <div className="space-y-6 lg:col-span-2">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">{job.title}</h1>
-            <p className="mt-1 text-lg text-gray-600">
-              {job.employer?.company}{" "}
-              {job.location && `\u00B7 ${job.location}`}
-            </p>
+            <div className="flex items-center gap-4">
+              {job.company?.logoUrl && (
+                <img
+                  src={job.company.logoUrl}
+                  alt={job.company.name}
+                  className="h-14 w-14 rounded-lg object-cover"
+                />
+              )}
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900">{job.title}</h1>
+                <p className="mt-1 text-lg text-gray-600">
+                  {job.company?.name || job.employer?.company}
+                  {(job.company?.location || job.location) &&
+                    ` \u00B7 ${job.company?.location || job.location}`}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -128,6 +140,45 @@ export default function JobDetailPage({
 
         {/* Sidebar */}
         <div className="space-y-4">
+          {job.company && (
+            <Card>
+              <CardContent className="space-y-3">
+                <h2 className="text-lg font-semibold">About the Company</h2>
+                <div className="flex items-center gap-3">
+                  {job.company.logoUrl && (
+                    <img
+                      src={job.company.logoUrl}
+                      alt={job.company.name}
+                      className="h-10 w-10 rounded object-cover"
+                    />
+                  )}
+                  <p className="font-medium text-gray-900">{job.company.name}</p>
+                </div>
+                {job.company.description && (
+                  <p className="text-sm text-gray-600">{job.company.description}</p>
+                )}
+                {job.company.location && (
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Location</p>
+                    <p className="text-sm text-gray-700">{job.company.location}</p>
+                  </div>
+                )}
+                {job.company.website && (
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Website</p>
+                    <a
+                      href={job.company.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-primary-600 hover:underline"
+                    >
+                      {job.company.website}
+                    </a>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardContent className="space-y-4">
               <div>

@@ -65,4 +65,8 @@ export class CreateJobDto {
   @IsOptional()
   @IsDateString()
   applicationDeadline?: string;
+
+  @IsOptional()
+  @IsString()
+  companyId?: string;
 }

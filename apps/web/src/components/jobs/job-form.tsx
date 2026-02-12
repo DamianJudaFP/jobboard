@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useCompanies } from "@/hooks/use-companies";
 import type { ICreateJob, IJob } from "@jobboard/shared-types";
 
 interface JobFormProps {
@@ -15,10 +16,14 @@ interface JobFormProps {
 }
 
 export function JobForm({ initialData, onSubmit, submitLabel = "Create Job" }: JobFormProps) {
+  const { companies, loading: companiesLoading } = useCompanies();
+  const defaultCompany = companies.find((c) => c.isDefault);
+
   const [form, setForm] = useState({
     title: initialData?.title || "",
     description: initialData?.description || "",
     requirements: initialData?.requirements || "",
+    companyId: initialData?.companyId || "",
     status: initialData?.status || "DRAFT",
     type: initialData?.type || "FULL_TIME",
     experienceLevel: initialData?.experienceLevel || "MID",
@@ -32,8 +37,15 @@ export function JobForm({ initialData, onSubmit, submitLabel = "Create Job" }: J
       ? new Date(initialData.applicationDeadline).toISOString().split("T")[0]
       : "",
   });
+  const [companyInitialized, setCompanyInitialized] = useState(!!initialData);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Pre-select the default company once loaded (only for new jobs)
+  if (!companyInitialized && !companiesLoading && defaultCompany && !form.companyId) {
+    setForm((prev) => ({ ...prev, companyId: defaultCompany.id }));
+    setCompanyInitialized(true);
+  }
 
   const update = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -47,6 +59,7 @@ export function JobForm({ initialData, onSubmit, submitLabel = "Create Job" }: J
         title: form.title,
         description: form.description,
         requirements: form.requirements || undefined,
+        companyId: form.companyId || undefined,
         status: form.status as ICreateJob["status"],
         type: form.type as ICreateJob["type"],
         experienceLevel: form.experienceLevel as ICreateJob["experienceLevel"],
@@ -99,6 +112,21 @@ export function JobForm({ initialData, onSubmit, submitLabel = "Create Job" }: J
             placeholder="List the key requirements and qualifications..."
             rows={4}
           />
+          {!companiesLoading && companies.length > 0 && (
+            <Select
+              label="Company"
+              id="companyId"
+              options={[
+                { value: "", label: "None" },
+                ...companies.map((c) => ({
+                  value: c.id,
+                  label: c.name + (c.isDefault ? " (Default)" : ""),
+                })),
+              ]}
+              value={form.companyId}
+              onChange={(e) => update("companyId", e.target.value)}
+            />
+          )}
         </CardContent>
       </Card>
 
